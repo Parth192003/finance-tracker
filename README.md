@@ -56,6 +56,7 @@ so they are not counted twice. Add your usual stores to `RULES` in `bank.py`.
 - `demo.py`: makes the data for demo mode, in its own file (`demo.db`).
 - `visitors.py`, `wsgi.py`, `render.yaml`: run the public demo website. Each visitor gets
   their own copy of the made-up data, and it never opens `finance.db`.
+- `vercel/`: gives the demo a shorter address by passing visitors through to Render.
 - `templates/`: the main page and the monthly report. `static/style.css`: how it looks.
 - `test_app.py`, `test_insights.py` and `test_public_demo.py`: check that everything works.
 

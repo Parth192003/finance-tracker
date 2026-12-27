@@ -63,6 +63,15 @@ def test_other_websites_and_bank_pages_are_blocked(new_visitor):
         assert web.post(f"/bank/{action}", base_url=SITE).status_code == 403
 
 
+def test_only_the_short_address_we_chose_is_trusted(new_visitor, monkeypatch):
+    short = "https://getfinancetracker.vercel.app"
+    web = new_visitor()
+    assert add(web, "x", headers={"Origin": short}).status_code == 403
+    monkeypatch.setitem(tracker.app.config, "SHORT_ADDRESS", short)
+    assert add(web, "x", headers={"Origin": short}).status_code == 302
+    assert add(web, "x", headers={"Origin": "https://other.vercel.app"}).status_code == 403
+
+
 def test_health_check_makes_no_copy(new_visitor):
     assert new_visitor().get("/health").text == "ok"
     assert not visitors.FOLDER.exists()

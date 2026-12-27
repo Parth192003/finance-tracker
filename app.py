@@ -29,6 +29,7 @@ TRANSFER = "Transfer"
 app = Flask(__name__)
 app.config["DEMO"] = False
 app.config["PUBLIC_HOST"] = None  # wsgi.py sets this for the public demo website
+app.config["SHORT_ADDRESS"] = None  # A second address that passes visitors to the demo
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024  # No form here needs more than 16 KB
 
 
@@ -42,7 +43,7 @@ def only_this_app():
         abort(403)
     origin = request.headers.get("Origin")
     here = f"{'https' if public else 'http'}://{request.host}"
-    if request.method == "POST" and origin and origin != here:
+    if request.method == "POST" and origin and origin not in (here, app.config["SHORT_ADDRESS"]):
         abort(403)
     if app.config["DEMO"] and request.path.startswith("/bank/"):
         abort(403)  # Demo mode must never touch your real bank link.
