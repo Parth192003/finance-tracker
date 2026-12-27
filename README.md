@@ -3,7 +3,7 @@
 A web app that tracks income, spending, and monthly budgets, and points out
 things worth a look. Built with Python, Flask, SQLite, and HTML/CSS.
 
-**[Try the live demo](https://parth-finance-tracker.onrender.com)** with made-up data.
+**[Try the live demo](https://getfinancetracker.vercel.app)** with made-up data.
 The first load can take about a minute, because the free host sleeps when nobody is using it.
 
 With your own data, the app runs only on your computer.
