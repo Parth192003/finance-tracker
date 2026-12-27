@@ -3,8 +3,10 @@ import os
 import subprocess
 import sys
 import time
+import tomllib
 import uuid
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +110,9 @@ def test_the_website_starts_in_demo_mode_at_the_right_address(settings, address)
     result = subprocess.run([sys.executable, "-c", show], env=settings, text=True,
                             capture_output=True, cwd=os.path.dirname(os.path.abspath(__file__)))
     assert result.stdout.split() == ["True", address], result.stderr
+
+
+def test_the_website_installs_the_same_packages():
+    folder = Path(__file__).parent
+    project = tomllib.loads((folder / "pyproject.toml").read_text())["project"]
+    assert project["dependencies"] == (folder / "requirements.txt").read_text().split()

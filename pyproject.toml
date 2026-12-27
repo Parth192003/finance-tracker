@@ -1,3 +1,9 @@
-# Tells Vercel (https://vercel.com) which file starts the public demo.
+# Tells Vercel (https://vercel.com) how to run the public demo.
+[project]
+name = "finance-tracker"
+version = "1.0.0"
+requires-python = ">=3.13"
+dependencies = ["flask>=3.0", "requests>=2.31"]  # Keep the same as requirements.txt
+
 [tool.vercel]
 entrypoint = "wsgi:app"
