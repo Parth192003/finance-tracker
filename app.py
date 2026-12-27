@@ -18,7 +18,8 @@ import demo
 import insights
 
 # Change these to match what you really spend money on.
-EXPENSE_CATEGORIES = ["Food", "Gas", "Shopping", "Subscriptions", "School", "Fun", "Other"]
+EXPENSE_CATEGORIES = ["Food", "Gas", "Shopping",
+                      "Subscriptions", "School", "Fun", "Other"]
 INCOME_CATEGORIES = ["Job", "Family", "Other income"]
 # Moving money between your own accounts. Not counted as income or spending.
 TRANSFER = "Transfer"
@@ -78,7 +79,8 @@ def build_budget_rows(spending, budgets):
         })
     rows.sort(key=lambda row: row["spent"], reverse=True)
     # The longest bar is the biggest number on the chart.
-    biggest = max([max(r["spent"], r["budget"] or 0) for r in rows], default=0) or 1
+    biggest = max([max(r["spent"], r["budget"] or 0)
+                  for r in rows], default=0) or 1
     for row in rows:
         row["width"] = round(row["spent"] / biggest * 100, 1)
         row["budget_at"] = round((row["budget"] or 0) / biggest * 100, 1)
@@ -124,9 +126,11 @@ def home():
     income, spent = get_totals(month)
     # Last month's report shows up until you open it.
     last_month = month_before(today.strftime("%Y-%m"))
-    new_report = any(get_totals(last_month)) and database.get_setting("report_seen") != last_month
+    new_report = any(get_totals(last_month)) and database.get_setting(
+        "report_seen") != last_month
     months = database.get_monthly_totals(month)
-    tallest = max([max(m["income"], m["spent"]) for m in months], default=0) or 1
+    tallest = max([max(m["income"], m["spent"])
+                  for m in months], default=0) or 1
     return render_template(
         "index.html", month=month, month_name=month_name(month), today=today.isoformat(),
         transactions=transactions, income=income, spent=spent,
@@ -134,7 +138,8 @@ def home():
                                database.get_budgets()),
         months=months, tallest=tallest, error=request.args.get("error"),
         message=message, demo=app.config["DEMO"],
-        projected=insights.project_month(everything, today) if is_this_month else None,
+        projected=insights.project_month(
+            everything, today) if is_this_month else None,
         recurring=insights.find_recurring(everything, today),
         unusual=insights.find_unusual(everything, month),
         connected=not app.config["DEMO"] and bank.is_connected(), transfer=TRANSFER,
@@ -159,7 +164,8 @@ def add():
     except ValueError as problem:
         return redirect(url_for("home", month=form.get("month"), error=str(problem)))
     kind = "income" if category in INCOME_CATEGORIES else "expense"
-    database.add_transaction(day, kind, category, form.get("note", "").strip()[:100], cents)
+    database.add_transaction(day, kind, category, form.get(
+        "note", "").strip()[:100], cents)
     return redirect(url_for("home", month=day[:7]))
 
 
@@ -186,7 +192,8 @@ def report(month):
     income, spent = get_totals(month)
     old_spent = get_totals(month_before(month))[1]
     before = database.get_spending_by_category(month_before(month))
-    rows = build_budget_rows(database.get_spending_by_category(month), database.get_budgets())
+    rows = build_budget_rows(
+        database.get_spending_by_category(month), database.get_budgets())
     for row in rows:
         row["change"] = row["spent"] - before.get(row["category"], 0)
     return render_template("report.html", month=month, name=month_name(month),
@@ -218,7 +225,8 @@ def bank_disconnect():
 
 @app.post("/budget")
 def budget():
-    month, category = request.form.get("month"), request.form.get("category", "")
+    month, category = request.form.get(
+        "month"), request.form.get("category", "")
     try:
         if category not in EXPENSE_CATEGORIES:
             raise ValueError("Pick a category from the list.")
