@@ -7,36 +7,79 @@ Try it with made-up data:  python app.py --demo
 import csv
 import io
 import sys
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import Flask, Response, abort, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
 
 import bank
 import database
 import demo
 import insights
+import visitors
 
 # Change these to match what you really spend money on.
-EXPENSE_CATEGORIES = ["Food", "Gas", "Shopping", "Subscriptions", "School", "Fun", "Other"]
+EXPENSE_CATEGORIES = ["Food", "Gas", "Shopping",
+                      "Subscriptions", "School", "Fun", "Other"]
 INCOME_CATEGORIES = ["Job", "Family", "Other income"]
 # Moving money between your own accounts. Not counted as income or spending.
 TRANSFER = "Transfer"
 
 app = Flask(__name__)
 app.config["DEMO"] = False
+app.config["PUBLIC_HOST"] = None  # wsgi.py sets this for the public demo website
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024  # No form here needs more than 16 KB
 
 
 @app.before_request
 def only_this_app():
     """Stop other websites you visit from reading or changing your data."""
-    if request.host not in ("127.0.0.1:5001", "localhost:5001"):
+    if request.path == "/health":
+        return
+    public = app.config["PUBLIC_HOST"]
+    if request.host not in ((public,) if public else ("127.0.0.1:5001", "localhost:5001")):
         abort(403)
     origin = request.headers.get("Origin")
-    if request.method == "POST" and origin and origin != f"http://{request.host}":
+    here = f"{'https' if public else 'http'}://{request.host}"
+    if request.method == "POST" and origin and origin != here:
         abort(403)
     if app.config["DEMO"] and request.path.startswith("/bank/"):
         abort(403)  # Demo mode must never touch your real bank link.
+
+
+@app.before_request
+def use_own_copy():
+    """On the public demo, switch to this visitor's private copy of the data."""
+    if not app.config["PUBLIC_HOST"] or request.path == "/health" or request.endpoint == "static":
+        return
+    visitor = request.cookies.get("visitor")
+    if not visitors.is_valid(visitor):
+        visitor = uuid.uuid4().hex
+    g.visitor = visitor
+    visitors.open_copy(visitor, date.today())
+    if request.method == "POST" and visitors.is_full(visitor):
+        abort(403)
+
+
+@app.after_request
+def remember_visitor(response):
+    if "visitor" in g:
+        response.set_cookie("visitor", g.visitor, max_age=visitors.KEEP_SECONDS,
+                            secure=True, httponly=True, samesite="Lax")
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.teardown_request
+def forget_file(problem):
+    database.visitor_file.set(None)
+
+
+@app.get("/health")
+def health():
+    """The hosting service opens this to check that the site is up."""
+    return "ok"
 
 
 @app.template_filter("money")
@@ -78,7 +121,8 @@ def build_budget_rows(spending, budgets):
         })
     rows.sort(key=lambda row: row["spent"], reverse=True)
     # The longest bar is the biggest number on the chart.
-    biggest = max([max(r["spent"], r["budget"] or 0) for r in rows], default=0) or 1
+    biggest = max([max(r["spent"], r["budget"] or 0)
+                  for r in rows], default=0) or 1
     for row in rows:
         row["width"] = round(row["spent"] / biggest * 100, 1)
         row["budget_at"] = round((row["budget"] or 0) / biggest * 100, 1)
@@ -124,17 +168,20 @@ def home():
     income, spent = get_totals(month)
     # Last month's report shows up until you open it.
     last_month = month_before(today.strftime("%Y-%m"))
-    new_report = any(get_totals(last_month)) and database.get_setting("report_seen") != last_month
+    new_report = any(get_totals(last_month)) and database.get_setting(
+        "report_seen") != last_month
     months = database.get_monthly_totals(month)
-    tallest = max([max(m["income"], m["spent"]) for m in months], default=0) or 1
+    tallest = max([max(m["income"], m["spent"])
+                  for m in months], default=0) or 1
     return render_template(
         "index.html", month=month, month_name=month_name(month), today=today.isoformat(),
         transactions=transactions, income=income, spent=spent,
         rows=build_budget_rows(database.get_spending_by_category(month),
                                database.get_budgets()),
         months=months, tallest=tallest, error=request.args.get("error"),
-        message=message, demo=app.config["DEMO"],
-        projected=insights.project_month(everything, today) if is_this_month else None,
+        message=message, demo=app.config["DEMO"], public=app.config["PUBLIC_HOST"],
+        projected=insights.project_month(
+            everything, today) if is_this_month else None,
         recurring=insights.find_recurring(everything, today),
         unusual=insights.find_unusual(everything, month),
         connected=not app.config["DEMO"] and bank.is_connected(), transfer=TRANSFER,
@@ -159,7 +206,8 @@ def add():
     except ValueError as problem:
         return redirect(url_for("home", month=form.get("month"), error=str(problem)))
     kind = "income" if category in INCOME_CATEGORIES else "expense"
-    database.add_transaction(day, kind, category, form.get("note", "").strip()[:100], cents)
+    database.add_transaction(day, kind, category, form.get(
+        "note", "").strip()[:100], cents)
     return redirect(url_for("home", month=day[:7]))
 
 
@@ -186,7 +234,8 @@ def report(month):
     income, spent = get_totals(month)
     old_spent = get_totals(month_before(month))[1]
     before = database.get_spending_by_category(month_before(month))
-    rows = build_budget_rows(database.get_spending_by_category(month), database.get_budgets())
+    rows = build_budget_rows(
+        database.get_spending_by_category(month), database.get_budgets())
     for row in rows:
         row["change"] = row["spent"] - before.get(row["category"], 0)
     return render_template("report.html", month=month, name=month_name(month),
@@ -218,7 +267,8 @@ def bank_disconnect():
 
 @app.post("/budget")
 def budget():
-    month, category = request.form.get("month"), request.form.get("category", "")
+    month, category = request.form.get(
+        "month"), request.form.get("category", "")
     try:
         if category not in EXPENSE_CATEGORIES:
             raise ValueError("Pick a category from the list.")

@@ -1,0 +1,14 @@
+# Tells Render (https://render.com) how to run the public demo.
+services:
+  - type: web
+    name: parth-finance-tracker
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt "gunicorn>=23.0"
+    startCommand: gunicorn wsgi:app --workers 1 --threads 4
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: TZ
+        value: America/New_York
