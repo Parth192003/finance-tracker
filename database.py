@@ -4,12 +4,15 @@ Money is stored as whole cents (1250 = $12.50) because decimals like 0.1
 are not exact in Python and would slowly make the totals wrong.
 """
 import sqlite3
+from contextvars import ContextVar
 
 DB_FILE = "finance.db"
+# Only the public demo sets this, to give each visitor their own file.
+visitor_file = ContextVar("visitor_file", default=None)
 
 
 def connect():
-    db = sqlite3.connect(DB_FILE)
+    db = sqlite3.connect(visitor_file.get() or DB_FILE)
     db.row_factory = sqlite3.Row  # lets us write row["amount"]
     return db
 

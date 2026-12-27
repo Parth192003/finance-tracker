@@ -16,7 +16,8 @@
   </form>
 </header>
 
-{% if demo %}<p class="message">Demo mode: everything here is made up, and it resets each time the app starts.</p>{% endif %}
+{% if public %}<p class="message">This is a live demo with made-up data, so try anything. Only you can see your changes, and they reset after a while. <a href="https://github.com/Parth192003/finance-tracker">See the code on GitHub</a></p>
+{% elif demo %}<p class="message">Demo mode: everything here is made up, and it resets each time the app starts.</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 {% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}

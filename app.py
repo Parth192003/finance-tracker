@@ -7,15 +7,17 @@ Try it with made-up data:  python app.py --demo
 import csv
 import io
 import sys
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import Flask, Response, abort, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
 
 import bank
 import database
 import demo
 import insights
+import visitors
 
 # Change these to match what you really spend money on.
 EXPENSE_CATEGORIES = ["Food", "Gas", "Shopping",
@@ -26,18 +28,58 @@ TRANSFER = "Transfer"
 
 app = Flask(__name__)
 app.config["DEMO"] = False
+app.config["PUBLIC_HOST"] = None  # wsgi.py sets this for the public demo website
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024  # No form here needs more than 16 KB
 
 
 @app.before_request
 def only_this_app():
     """Stop other websites you visit from reading or changing your data."""
-    if request.host not in ("127.0.0.1:5001", "localhost:5001"):
+    if request.path == "/health":
+        return
+    public = app.config["PUBLIC_HOST"]
+    if request.host not in ((public,) if public else ("127.0.0.1:5001", "localhost:5001")):
         abort(403)
     origin = request.headers.get("Origin")
-    if request.method == "POST" and origin and origin != f"http://{request.host}":
+    here = f"{'https' if public else 'http'}://{request.host}"
+    if request.method == "POST" and origin and origin != here:
         abort(403)
     if app.config["DEMO"] and request.path.startswith("/bank/"):
         abort(403)  # Demo mode must never touch your real bank link.
+
+
+@app.before_request
+def use_own_copy():
+    """On the public demo, switch to this visitor's private copy of the data."""
+    if not app.config["PUBLIC_HOST"] or request.path == "/health" or request.endpoint == "static":
+        return
+    visitor = request.cookies.get("visitor")
+    if not visitors.is_valid(visitor):
+        visitor = uuid.uuid4().hex
+    g.visitor = visitor
+    visitors.open_copy(visitor, date.today())
+    if request.method == "POST" and visitors.is_full(visitor):
+        abort(403)
+
+
+@app.after_request
+def remember_visitor(response):
+    if "visitor" in g:
+        response.set_cookie("visitor", g.visitor, max_age=visitors.KEEP_SECONDS,
+                            secure=True, httponly=True, samesite="Lax")
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.teardown_request
+def forget_file(problem):
+    database.visitor_file.set(None)
+
+
+@app.get("/health")
+def health():
+    """The hosting service opens this to check that the site is up."""
+    return "ok"
 
 
 @app.template_filter("money")
@@ -137,7 +179,7 @@ def home():
         rows=build_budget_rows(database.get_spending_by_category(month),
                                database.get_budgets()),
         months=months, tallest=tallest, error=request.args.get("error"),
-        message=message, demo=app.config["DEMO"],
+        message=message, demo=app.config["DEMO"], public=app.config["PUBLIC_HOST"],
         projected=insights.project_month(
             everything, today) if is_this_month else None,
         recurring=insights.find_recurring(everything, today),
