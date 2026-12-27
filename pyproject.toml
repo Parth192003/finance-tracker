@@ -1,0 +1,3 @@
+# Tells Vercel (https://vercel.com) which file starts the public demo.
+[tool.vercel]
+entrypoint = "wsgi:app"

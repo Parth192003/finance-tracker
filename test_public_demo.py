@@ -1,5 +1,7 @@
 """Checks the public demo website: visitors stay apart and real data stays out."""
 import os
+import subprocess
+import sys
 import time
 import uuid
 from datetime import date
@@ -92,3 +94,17 @@ def test_old_and_extra_copies_are_deleted(new_visitor, monkeypatch):
 def test_a_full_copy_stops_accepting(new_visitor, monkeypatch):
     monkeypatch.setattr(visitors, "MAX_BYTES", 10)
     assert add(new_visitor(), "x").status_code == 403
+
+
+@pytest.mark.parametrize("settings, address", [
+    ({}, "getfinancetracker.vercel.app"),
+    ({"VERCEL_ENV": "production", "VERCEL_URL": "x.vercel.app"}, "getfinancetracker.vercel.app"),
+    ({"VERCEL_ENV": "preview", "VERCEL_URL": "x.vercel.app"}, "x.vercel.app"),
+    ({"RENDER_EXTERNAL_HOSTNAME": "x.onrender.com"}, "x.onrender.com"),
+])
+def test_the_website_starts_in_demo_mode_at_the_right_address(settings, address):
+    # wsgi.py changes the app's settings, so run it separately from the other tests.
+    show = "import wsgi; print(wsgi.app.config['DEMO'], wsgi.app.config['PUBLIC_HOST'])"
+    result = subprocess.run([sys.executable, "-c", show], env=settings, text=True,
+                            capture_output=True, cwd=os.path.dirname(os.path.abspath(__file__)))
+    assert result.stdout.split() == ["True", address], result.stderr

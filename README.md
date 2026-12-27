@@ -4,7 +4,6 @@ A web app that tracks income, spending, and monthly budgets, and points out
 things worth a look. Built with Python, Flask, SQLite, and HTML/CSS.
 
 **[Try the live demo](https://getfinancetracker.vercel.app)** with made-up data.
-The first load can take about a minute, because the free host sleeps when nobody is using it.
 
 With your own data, the app runs only on your computer.
 
@@ -54,9 +53,9 @@ so they are not counted twice. Add your usual stores to `RULES` in `bank.py`.
 - `insights.py`: finds subscriptions, unusual purchases, and the monthly estimate.
 - `bank.py`: gets new transactions from the bank and guesses the category.
 - `demo.py`: makes the data for demo mode, in its own file (`demo.db`).
-- `visitors.py`, `wsgi.py`, `render.yaml`: run the public demo website. Each visitor gets
+- `visitors.py`, `wsgi.py`: run the public demo website. Each visitor gets
   their own copy of the made-up data, and it never opens `finance.db`.
-- `vercel/`: gives the demo a shorter address by passing visitors through to Render.
+- `vercel.json`, `pyproject.toml`: tell Vercel how to run the demo. `render.yaml` runs a backup copy.
 - `templates/`: the main page and the monthly report. `static/style.css`: how it looks.
 - `test_app.py`, `test_insights.py` and `test_public_demo.py`: check that everything works.
 
