@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ name }} report</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><h1>{{ name }} report</h1><a href="{{ url_for('home', month=month) }}">Back to tracker</a></header>
+
+<section class="totals">
+  <div>Money in <strong>{{ income | money }}</strong></div>
+  <div>Spent <strong>{{ spent | money }}</strong></div>
+  <div>Left over <strong class="{{ 'over' if income < spent }}">{{ (income - spent) | money }}</strong></div>
+</section>
+
+{% if old_spent %}
+<p>You spent {{ (spent - old_spent) | abs | money }} {{ 'more' if spent > old_spent else 'less' }} than in {{ before_name }}.</p>
+{% endif %}
+
+<section class="card">
+<h2>Spending by category</h2>
+{% if rows %}
+<table>
+  <tr><th>Category</th><th class="num">Spent</th><th class="num">Compared with {{ before_name }}</th><th class="num">Budget</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.category }}</td><td class="num">{{ r.spent | money }}</td>
+    <td class="num">{{ '+' if r.change > 0 }}{{ r.change | money }}</td>
+    <td class="num {{ 'over' if r.over }}">{% if r.budget %}{{ r.budget | money }}{% if r.over %} (over by {{ (r.spent - r.budget) | money }}){% endif %}{% else %}None{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p>No spending this month.</p>{% endif %}
+
+</section>
+<section class="card">
+<h2>All money in and out</h2>
+<table>
+  <tr><th>Date</th><th>Category</th><th>Note</th><th class="num">Amount</th></tr>
+  {% for t in transactions %}
+  <tr><td>{{ t.date }}</td><td>{{ t.category }}</td><td>{{ t.note }}</td><td class="num">{{ '+' if t.kind == 'income' else '-' }}{{ t.cents | money }}</td></tr>
+  {% endfor %}
+</table>
+</section>
+</body>
+</html>

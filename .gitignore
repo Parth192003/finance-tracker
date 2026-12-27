@@ -1,0 +1,7 @@
+finance.db
+demo.db
+bank_access.txt
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store
