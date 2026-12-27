@@ -6,3 +6,4 @@ from app import app
 
 app.config["DEMO"] = True
 app.config["PUBLIC_HOST"] = os.environ["RENDER_EXTERNAL_HOSTNAME"]
+app.config["SHORT_ADDRESS"] = os.environ.get("SHORT_ADDRESS")
